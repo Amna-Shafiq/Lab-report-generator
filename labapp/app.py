@@ -4,13 +4,13 @@ import os
 import re
 import sqlite3
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from flask import (Flask, abort, current_app, flash, g, redirect, render_template,
                    request, send_file, session, url_for)
 
-from . import auth, lab_tests, reports, settings
+from . import auth, history, lab_tests, reports, settings
 from . import registration as reg
 from .db import connect, immediate, init_db
 from .numbering import (format_case_no, format_nic, format_reg_no, normalize_nic,
@@ -379,10 +379,13 @@ def _register_routes(app: Flask) -> None:
         pending = lab_tests.list_pending_cases(db)
         awaiting = [c for c in pending if c["status"] in lab_tests.EDITABLE_STATUSES]
         to_print = [c for c in pending if c["status"] == "verified"]
+        now = datetime.now()
+        greeting = ("Good morning" if now.hour < 12 else
+                    "Good afternoon" if now.hour < 17 else "Good evening")
         return render_template(
             "home.html", awaiting=awaiting[:HOME_LIST_LIMIT], to_print=to_print[:HOME_LIST_LIMIT],
             awaiting_count=len(awaiting), to_print_count=len(to_print),
-            today_count=reg.count_cases_today(db), today=datetime.now(),
+            today_count=reg.count_cases_today(db), today=now, greeting=greeting,
         )
 
     @app.get("/patients")
@@ -420,6 +423,44 @@ def _register_routes(app: Flask) -> None:
                 if not results:
                     message = f"No patients match “{q}”"
         return render_template("search.html", q=q, results=results, message=message)
+
+    @app.get("/reports")
+    def report_history():
+        """Old reports: month calendar with per-day counts, filters, and a list of cases."""
+        db = get_db()
+        today = date.today()
+        try:
+            year, month = (int(x) for x in request.args.get("month", "").split("-"))
+            date(year, month, 1)
+        except ValueError:
+            year, month = today.year, today.month
+        try:
+            day = date.fromisoformat(request.args.get("day", ""))
+            if (day.year, day.month) != (year, month):
+                day = None
+        except ValueError:
+            day = None
+        q = request.args.get("q", "").strip()
+        test_id = request.args.get("test", type=int)
+        filtered = bool(q or test_id)
+        if day is None and not filtered and (year, month) == (today.year, today.month):
+            day = today  # opening the page shows today's reports
+
+        month_start, month_end = history.month_bounds(year, month)
+        if day:
+            cases = history.find_cases(db, day, day + timedelta(days=1), q, test_id)
+        elif filtered:
+            cases = history.find_cases(db, month_start, month_end, q, test_id)
+        else:
+            cases = None  # nothing chosen yet: ask to click a day
+        prev_month = (month_start - timedelta(days=1)).strftime("%Y-%m")
+        return render_template(
+            "history.html", weeks=history.calendar_weeks(year, month),
+            counts=history.day_counts(db, year, month, q, test_id),
+            year=year, month=month, month_start=month_start, day=day, today=today,
+            prev_month=prev_month, next_month=month_end.strftime("%Y-%m"),
+            q=q, test_id=test_id, tests=lab_tests.list_active_tests(db), cases=cases,
+        )
 
     @app.get("/pending")
     def pending():

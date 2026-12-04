@@ -1,5 +1,6 @@
 """Home page: search box, today's numbers, worklists."""
 
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -12,6 +13,12 @@ from tests.helpers import logged_in_client
 from tests.test_step1 import DbTestCase
 
 PKT = timezone(timedelta(hours=5))
+
+
+def tiles(page: str) -> dict[str, int]:
+    """{label: number} for the home page count tiles."""
+    return {label.strip(): int(num) for num, label in re.findall(
+        r'tile-num">(\d+)</span>\s*<span class="tile-label">([^<]+)<', page)}
 
 
 class HomePageTests(unittest.TestCase):
@@ -50,7 +57,7 @@ class HomePageTests(unittest.TestCase):
         page = self.home()
         self.assertIn('name="q" value="" autofocus', page)  # scanner-ready search box
         self.assertIn('action="/patients"', page)
-        self.assertIn("<strong>0</strong> cases today", page)
+        self.assertEqual(tiles(page), {"cases today": 0, "awaiting results": 0, "ready to print": 0})
         self.assertIn("Nothing waiting for results.", page)
         self.assertIn("Nothing waiting to print.", page)
 
@@ -60,9 +67,7 @@ class HomePageTests(unittest.TestCase):
         self.enter_all(b)
         self.client.post(f"/cases/{b}/verify")
         page = self.home()
-        self.assertIn("<strong>2</strong> cases today", page)
-        self.assertIn("<strong>1</strong> awaiting results", page)
-        self.assertIn("<strong>1</strong> ready to print", page)
+        self.assertEqual(tiles(page), {"cases today": 2, "awaiting results": 1, "ready to print": 1})
         self.assertIn(f'href="/cases/{a}"', page)
         self.assertIn("HBsAg Screening, Anti HCV Screening", page)
         self.assertIn(">0 / 2<", page)
@@ -80,6 +85,13 @@ class HomePageTests(unittest.TestCase):
         page = self.home()
         self.assertEqual(page.count('href="/cases/'), app_module.HOME_LIST_LIMIT)
         self.assertIn(f"See all {app_module.HOME_LIST_LIMIT + 2} →", page)
+
+    def test_welcome_banner(self):
+        page = self.home()
+        self.assertRegex(page, r"Good (morning|afternoon|evening)")
+        self.assertIn('<h1 class="welcome-name">Dr Muhammad Shafiq Aqil Clinic</h1>', page)
+        self.assertIn("Dr. M. Shafiq Aqil · M.B.B.S. (Pb), F.C.P.S. (Medicine), F.C.P.S. (Gastroenterology) · Consultant Gastroenterologist", page)
+        self.assertNotIn("<img", page)          # stays light: no images on the home page
 
     def test_nav_has_home(self):
         page = self.home()

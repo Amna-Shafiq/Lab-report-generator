@@ -8,6 +8,7 @@ import secrets
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import lru_cache
 from html import escape
 from pathlib import Path
 
@@ -37,6 +38,16 @@ def barcode_data_uri(data: str) -> str:
         "write_text": False,
     })
     return "data:image/svg+xml;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+LOGO_PATH = Path(__file__).with_name("static") / "logo.png"
+
+
+@lru_cache(maxsize=1)
+def logo_data_uri() -> str:
+    """The clinic logo embedded in the report (the PDF is rendered from HTML text, so
+    it cannot load files by path). Read once and cached."""
+    return "data:image/png;base64," + base64.b64encode(LOGO_PATH.read_bytes()).decode("ascii")
 
 
 # ---------- report data ----------
@@ -100,6 +111,7 @@ def build_report(conn: sqlite3.Connection, case_id: int) -> dict:
         "has_ict": any(t.method == "ICT" for s in sections.values() for t in s.tests),
         "patient_barcode": barcode_data_uri(patient["reg_no"]),
         "case_barcode": barcode_data_uri(case_no),
+        "logo": logo_data_uri(),
         "is_final": case["status"] in PRINTABLE_STATUSES,
     }
 

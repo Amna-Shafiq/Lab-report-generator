@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Reports · {{ lab.APP_NAME }}{% endblock %}
+{# Keeps the current filters when moving between days / months. #}
+{% macro link(month, day=None) %}{{ url_for('report_history', month=month, day=day, q=q or None, test=test_id or None) }}{% endmacro %}
+{% set this_month = month_start.strftime('%Y-%m') %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Reports</h1>
+    <p class="sub">Find old reports: pick a day on the calendar, or search by patient or test.</p>
+  </div>
+</div>
+
+<form class="form-card history-filters" method="get" action="{{ url_for('report_history') }}">
+  <input type="hidden" name="month" value="{{ this_month }}">
+  {% if day %}<input type="hidden" name="day" value="{{ day.isoformat() }}">{% endif %}
+  <label>Patient
+    <input name="q" value="{{ q }}" placeholder="Name, phone, Patient # or Case #" autocomplete="off"></label>
+  <label>Test
+    <select name="test">
+      <option value="">All tests</option>
+      {% for t in tests %}<option value="{{ t.id }}" {% if t.id == test_id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+    </select></label>
+  <div class="filter-buttons">
+    <button type="submit">Find</button>
+    {% if q or test_id %}<a class="button secondary" href="{{ url_for('report_history', month=this_month) }}">Clear</a>{% endif %}
+  </div>
+</form>
+
+<section class="cal-card">
+  <header class="cal-head">
+    <a class="button secondary cal-nav" href="{{ link(prev_month) }}" aria-label="Previous month">‹</a>
+    <h2>{{ month_start.strftime('%B %Y') }}</h2>
+    <a class="button secondary cal-nav" href="{{ link(next_month) }}" aria-label="Next month">›</a>
+    <form class="cal-jump" method="get" action="{{ url_for('report_history') }}">
+      {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+      {% if test_id %}<input type="hidden" name="test" value="{{ test_id }}">{% endif %}
+      <input type="month" name="month" value="{{ this_month }}" aria-label="Go to month">
+      <button type="submit" class="secondary">Go</button>
+    </form>
+    {% if this_month != today.strftime('%Y-%m') %}
+      <a class="today-link" href="{{ link(today.strftime('%Y-%m'), today.isoformat()) }}">Today</a>
+    {% endif %}
+  </header>
+  <table class="calendar">
+    <thead><tr>{% for d in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for week in weeks %}
+      <tr>
+      {% for d in week %}
+        {% set n = counts.get(d.isoformat(), 0) %}
+        {% if d.month != month %}
+          <td class="out"><span class="daynum">{{ d.day }}</span></td>
+        {% else %}
+          <td class="{{ 'selected' if d == day }} {{ 'is-today' if d == today }} {{ 'has' if n }}">
+            <a href="{{ link(this_month, d.isoformat()) }}">
+              <span class="daynum">{{ d.day }}</span>
+              {% if n %}<span class="daycount">{{ n }}</span>{% endif %}
+            </a>
+          </td>
+        {% endif %}
+      {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="cal-legend"><span class="daycount">3</span> = number of cases that day{% if q or test_id %} matching your search{% endif %}</p>
+</section>
+
+{% if cases is none %}
+  <div class="notice-box">Click a day on the calendar to see its reports.</div>
+{% else %}
+<section class="worklist">
+  <header>
+    <h2>{% if day %}{{ day.strftime('%A, %d %B %Y') }}{% else %}All of {{ month_start.strftime('%B %Y') }}{% endif %}
+        <span class="count">{{ cases|length }}</span></h2>
+    <span class="hint">{% if q %}patient “{{ q }}”{% endif %}{% if q and test_id %} · {% endif %}{% if test_id %}{% for t in tests if t.id == test_id %}{{ t.name }}{% endfor %}{% endif %}{% if not q and not test_id %}newest first{% endif %}</span>
+  </header>
+  {% if cases %}
+    <ul>
+    {% for c in cases %}
+      <li class="history-row">
+        <a class="history-main" href="{{ url_for('case_detail', case_id=c.id) }}">
+          <span class="row-main">
+            <span class="who">{{ c.name }} <span class="muted case-no">Case {{ case_no(c.reg_no, c.visit_no) }}</span></span>
+            <span class="what">{{ c.test_names or '' }}{% if c.consultant %} · {{ c.consultant }}{% endif %}</span>
+          </span>
+          <span class="row-side">
+            <span class="status status-{{ c.status }}">{{ c.status|status_label }}</span>
+            <span class="when">{{ c.registered_at|local_time }}</span>
+          </span>
+        </a>
+        <span class="history-actions">
+          {% if c.last_print_id %}
+            <a class="button secondary small" href="{{ url_for('print_pdf', print_id=c.last_print_id) }}" target="_blank">PDF</a>
+          {% endif %}
+        </span>
+      </li>
+    {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">No reports {% if day %}on this day{% else %}in this month{% endif %}{% if q or test_id %} matching your search{% endif %}.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

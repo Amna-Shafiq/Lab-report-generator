@@ -1,6 +1,7 @@
 """Lab details printed on reports. Edit these for your lab."""
 
-APP_NAME = "Dr Shafiq Aqil Clinic"   # shown in the browser tab, top bar and console window
+APP_NAME = "Dr Muhammad Shafiq Aqil Clinic"   # app screens, console window and report header
+APP_NAME_URDU = "ڈاکٹر محمد شفیق عاقل کلینک"   # printed under the English name on the report
 
 # The app locks (password needed again) after this many minutes without activity.
 AUTO_LOCK_MINUTES = 15
@@ -8,7 +9,7 @@ AUTO_LOCK_MINUTES = 15
 # Printed at the bottom-left of every report page (first line bold).
 SIGNATURE = [
     "Dr. M. Shafiq Aqil",
-    "M.B.B.S. (Pb), F.C.P.S.",
+    "M.B.B.S. (Pb), F.C.P.S. (Medicine), F.C.P.S. (Gastroenterology)",
     "Consultant Gastroenterologist",
 ]
 

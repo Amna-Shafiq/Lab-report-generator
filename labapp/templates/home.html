@@ -14,17 +14,38 @@
 
 {% block content %}
 <div class="home">
-  <p class="home-date">{{ today.strftime('%A, %d %B %Y') }}</p>
-
-  {{ search_box() }}
-
-  <div class="quickbar">
-    <a class="button" href="{{ url_for('new_patient') }}">+ New patient</a>
-    <div class="stats">
-      <span class="stat"><strong>{{ today_count }}</strong> case{{ '' if today_count == 1 else 's' }} today</span>
-      <span class="stat stat-await"><strong>{{ awaiting_count }}</strong> awaiting results</span>
-      <span class="stat stat-print"><strong>{{ to_print_count }}</strong> ready to print</span>
+  {# Branded welcome banner. Plain CSS only (no images or web fonts) so it stays fast on old PCs. #}
+  <section class="welcome">
+    <div class="welcome-top">
+      <div>
+        <p class="welcome-greeting">{{ greeting }}</p>
+        <h1 class="welcome-name">{{ lab.APP_NAME }}</h1>
+        <p class="welcome-doctor">{{ lab.SIGNATURE|join(' · ') }}</p>
+      </div>
+      <p class="welcome-date">{{ today.strftime('%A') }}<br><strong>{{ today.strftime('%d %B %Y') }}</strong></p>
     </div>
+    {{ search_box() }}
+    <p class="welcome-hint">Scan a report barcode, or type a name, phone number, NIC, Patient # or Case #.</p>
+  </section>
+
+  <div class="tiles">
+    <a class="tile tile-new" href="{{ url_for('new_patient') }}">
+      <span class="tile-icon" aria-hidden="true">+</span>
+      <span class="tile-label">New patient</span>
+      <span class="tile-sub">Register &amp; open case 1</span>
+    </a>
+    <div class="tile">
+      <span class="tile-num">{{ today_count }}</span>
+      <span class="tile-label">case{{ '' if today_count == 1 else 's' }} today</span>
+    </div>
+    <a class="tile tile-await" href="{{ url_for('pending') }}">
+      <span class="tile-num">{{ awaiting_count }}</span>
+      <span class="tile-label">awaiting results</span>
+    </a>
+    <a class="tile tile-print" href="{{ url_for('pending') }}">
+      <span class="tile-num">{{ to_print_count }}</span>
+      <span class="tile-label">ready to print</span>
+    </a>
   </div>
 
   <div class="worklists">

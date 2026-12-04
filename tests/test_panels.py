@@ -225,13 +225,22 @@ class CaseFieldWebTests(unittest.TestCase):
 
     def test_app_name_and_no_lab_header(self):
         page = self.client.get("/patients/new").get_data(as_text=True)
-        self.assertIn("<title>New patient · Dr Shafiq Aqil Clinic</title>", page)
-        self.assertIn('class="brand" href="/">Dr Shafiq Aqil Clinic</a>', page)
+        self.assertIn("<title>New patient · Dr Muhammad Shafiq Aqil Clinic</title>", page)
+        self.assertIn('class="brand" href="/">Dr Muhammad Shafiq Aqil Clinic</a>', page)
         cid, _ = self.register()
         report = self.client.get(f"/cases/{cid}/report").get_data(as_text=True)
         self.assertNotIn("Your Laboratory Name", report)
-        self.assertNotIn("lab-name", report)
+        self.assertNotIn("Lab address line", report)
+        self.assertIn('<div class="brand-name">Dr Muhammad Shafiq Aqil Clinic</div>', report)
+        self.assertIn('<img class="logo" src="data:image/png;base64,', report)  # embedded logo
+        self.assertIn('<div class="brand-urdu" lang="ur" dir="rtl">ڈاکٹر محمد شفیق عاقل کلینک</div>', report)
+        self.assertIn("F.C.P.S. (Medicine)", report)
         self.assertIn("Patient #", report)   # barcodes stay
+
+    def test_result_column_before_normal_value(self):
+        cid, _ = self.register()
+        report = self.client.get(f"/cases/{cid}/report").get_data(as_text=True)
+        self.assertIn("<th>TEST</th><th>RESULT</th><th>UNIT</th><th>NORMAL VALUE</th>", report)
 
     def test_each_test_is_one_unsplittable_block(self):
         with sqlite3.connect(self.db_path) as c:
